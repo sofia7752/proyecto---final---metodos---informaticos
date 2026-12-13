@@ -1,0 +1,49 @@
+---
+title: "Población de Paraguay y sus vecinos"
+author: "Sofia Rodriguez c"
+date: "2026-12-13"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+#  Pregunta
+ ¿La poblacion de Paraguay ha aumentado o dismuido en comparacion con sus paises vecinos?
+El objetivo de este trabajo es analizar la evolución de la población de Paraguay en comparación con Argentina, Brasil, Bolivia y Uruguay. Se busca identificar si la población paraguaya ha
+aumentado o disminuido a lo largo del tiempo y comparar su crecimiento con el de los países vecinos.
+
+
+
+
+#  Datos y fuentes
+Para realizar el análisis se utilizaron datos del Banco Mundial, específicamente del indicador de población total (SP.POP.TOTL).
+
+Se seleccionaron cinco países: Paraguay (PRY),Argentina (ARG),Brasil (BRA),Bolivia (BOL),Uruguay (URY).
+
+Los datos se obtuvieron mediante una consulta a la API del Banco Mundial, utilizando el paquete `httr2` de R.
+Fuente: Banco Mundial. Indicador de población total.
+https://data.worldbank.org/indicator/SP.POP.TOTL
+
+
+
+```{r api, warning=FALSE}
+ #Por defecto, la API del Banco Mundial entrega solamente 50 filas por pedido, pero para estos cinco países hay 330 registros en total. Por eso agregué `per_page = 500`, para obtener toda la información en una sola consulta. Comprobé que funcionó porque `length(respuesta[[2]])` dio 330, lo que significa que se descargaron todos los registros.
+library(httr2)
+
+respuesta <- request("https://api.worldbank.org/v2/country/PRY;ARG;BRA;BOL;URY/indicator/SP.POP.TOTL") |>
+  req_url_query(format = "json", per_page = 500) |>
+  req_perform() |>
+  resp_body_json()
+```
+
+
+#  Preparación de los datos
+Primero, se extrajeron los registros obtenidos mediante la API y se organizaron en una tabla con el nombre del país, su código, el año y la cantidad de habitantes.
+
+
+# Hallazgos
+
+
+# Conclusión
