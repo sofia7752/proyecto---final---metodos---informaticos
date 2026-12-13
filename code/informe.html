@@ -388,6 +388,13 @@ respuesta &lt;- request(&quot;https://api.worldbank.org/v2/country/PRY;ARG;BRA;B
 <p>Primero, se extrajeron los registros obtenidos mediante la API y se
 organizaron en una tabla con el nombre del país, su código, el año y la
 cantidad de habitantes.</p>
+<p>{r tabla, warning=FALSE, message=FALSE} library(tidyverse)</p>
+<p>poblacion &lt;- map_df(respuesta[[2]], function(x) { tibble( pais =
+x<span class="math inline">\(country\)</span>value, codigo = x<span class="math inline">\(countryiso3code,
+    anio = as.integer(x\)</span>date), poblacion = x$value %||% NA )
+})</p>
+<p>nrow(poblacion) # con este codigo comprobamos que tenemos en total
+330 filas</p>
 </div>
 <div id="hallazgos" class="section level1">
 <h1>Hallazgos</h1>

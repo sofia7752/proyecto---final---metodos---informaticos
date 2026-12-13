@@ -42,6 +42,19 @@ respuesta <- request("https://api.worldbank.org/v2/country/PRY;ARG;BRA;BOL;URY/i
 #  Preparación de los datos
 Primero, se extrajeron los registros obtenidos mediante la API y se organizaron en una tabla con el nombre del país, su código, el año y la cantidad de habitantes.
 
+{r tabla, warning=FALSE, message=FALSE}
+library(tidyverse)
+
+poblacion <- map_df(respuesta[[2]], function(x) {
+  tibble(
+    pais = x$country$value,
+    codigo = x$countryiso3code,
+    anio = as.integer(x$date),
+    poblacion = x$value %||% NA
+  )
+})
+
+nrow(poblacion)   # con este codigo comprobamos que tenemos en total 330 filas
 
 # Hallazgos
 
