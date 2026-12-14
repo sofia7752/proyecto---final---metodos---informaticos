@@ -359,23 +359,24 @@ display: none;
 
 <div id="pregunta" class="section level1">
 <h1>Pregunta</h1>
-<p>¿La poblacion de Paraguay ha aumentado o dismuido en comparacion con
-sus paises vecinos? El objetivo de este trabajo es analizar la evolución
-de la población de Paraguay en comparación con Argentina, Brasil,
-Bolivia y Uruguay. Se busca identificar si la población paraguaya ha
-aumentado o disminuido a lo largo del tiempo y comparar su crecimiento
-con el de los países vecinos.</p>
+<p>¿La población de Paraguay ha aumentado o disminuido en comparación
+con la de sus países vecinos?</p>
+<p>El objetivo de este trabajo es analizar la evolución de la población
+de Paraguay en comparación con Argentina, Brasil, Bolivia y Uruguay. Se
+busca identificar si la población paraguaya ha aumentado o disminuido a
+lo largo del tiempo y comparar su crecimiento con el de los países
+vecinos.</p>
 </div>
 <div id="datos-y-fuentes" class="section level1">
 <h1>Datos y fuentes</h1>
 <p>Para realizar el análisis se utilizaron datos del Banco Mundial,
 específicamente del indicador de población total (SP.POP.TOTL).</p>
-<p>Se seleccionaron cinco países: Paraguay (PRY),Argentina (ARG),Brasil
-(BRA),Bolivia (BOL),Uruguay (URY).</p>
+<p>Se seleccionaron cinco países: Paraguay (PRY), Argentina (ARG),
+Brasil (BRA), Bolivia (BOL) y Uruguay (URY).</p>
 <p>Los datos se obtuvieron mediante una consulta a la API del Banco
-Mundial, utilizando el paquete <code>httr2</code> de R. Fuente: Banco
-Mundial. Indicador de población total. <a href="https://data.worldbank.org/indicator/SP.POP.TOTL" class="uri">https://data.worldbank.org/indicator/SP.POP.TOTL</a></p>
-<pre class="r"><code> #Por defecto, la API del Banco Mundial entrega solamente 50 filas por pedido, pero para estos cinco países hay 330 registros en total. Por eso agregué `per_page = 500`, para obtener toda la información en una sola consulta. Comprobé que funcionó porque `length(respuesta[[2]])` dio 330, lo que significa que se descargaron todos los registros.
+Mundial, utilizando el paquete <code>httr2</code> de R.</p>
+<p>Fuente: Banco Mundial. Indicador de población total. <a href="https://data.worldbank.org/indicator/SP.POP.TOTL" class="uri">https://data.worldbank.org/indicator/SP.POP.TOTL</a></p>
+<pre class="r"><code># Por defecto, la API del Banco Mundial entrega solamente 50 filas por pedido, pero para estos cinco países hay 330 registros en total. Por eso agregué per_page = 500, para obtener toda la información en una sola consulta. Comprobé que funcionó porque length(respuesta[[2]]) dio 330, lo que significa que se descargaron todos los registros.
 library(httr2)
 
 respuesta &lt;- request(&quot;https://api.worldbank.org/v2/country/PRY;ARG;BRA;BOL;URY/indicator/SP.POP.TOTL&quot;) |&gt;
@@ -385,16 +386,111 @@ respuesta &lt;- request(&quot;https://api.worldbank.org/v2/country/PRY;ARG;BRA;B
 </div>
 <div id="preparación-de-los-datos" class="section level1">
 <h1>Preparación de los datos</h1>
+<div id="tabla-del-banco-mundial" class="section level2">
+<h2>Tabla del Banco Mundial</h2>
 <p>Primero, se extrajeron los registros obtenidos mediante la API y se
 organizaron en una tabla con el nombre del país, su código, el año y la
 cantidad de habitantes.</p>
-<p>{r tabla, warning=FALSE, message=FALSE} library(tidyverse)</p>
-<p>poblacion &lt;- map_df(respuesta[[2]], function(x) { tibble( pais =
-x<span class="math inline">\(country\)</span>value, codigo = x<span class="math inline">\(countryiso3code,
-    anio = as.integer(x\)</span>date), poblacion = x$value %||% NA )
-})</p>
-<p>nrow(poblacion) # con este codigo comprobamos que tenemos en total
-330 filas</p>
+<pre class="r"><code>library(tidyverse)
+
+poblacion &lt;- map_df(respuesta[[2]], function(x) {
+  tibble(
+    pais = x$country$value,
+    codigo = x$countryiso3code,
+    anio = as.integer(x$date),
+    poblacion = x$value %||% NA
+  )
+})
+
+# Con este código comprobamos que tenemos en total 330 filas
+nrow(poblacion)</code></pre>
+<pre><code>## [1] 330</code></pre>
+</div>
+<div id="tabla-de-wikipedia" class="section level2">
+<h2>Tabla de Wikipedia</h2>
+<pre class="r"><code># En este bloque voy a obtener información sobre la población de los países de Sudamérica desde Wikipedia, extraer la tabla y organizar sus datos para poder analizarlos.
+library(rvest)
+
+url &lt;- &quot;https://en.wikipedia.org/wiki/List_of_South_American_countries_by_population&quot;
+pagina &lt;- read_html(url)
+tablas &lt;- html_table(pagina)
+
+# Estas dos líneas permiten conocer cuántas tablas contiene la página y cuántas filas tiene cada una, para identificar cuál contiene la información que necesito.
+length(tablas)</code></pre>
+<pre><code>## [1] 8</code></pre>
+<pre class="r"><code>sapply(tablas, nrow)</code></pre>
+<pre><code>## [1] 15 13 14  1  1  3  2  3</code></pre>
+<pre class="r"><code>poblacion_wiki &lt;- tablas[[1]]
+glimpse(poblacion_wiki)</code></pre>
+<pre><code>## Rows: 15
+## Columns: 7
+## $ ``                          &lt;int&gt; 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, NA,…
+## $ `Country / dependency`      &lt;chr&gt; &quot;Brazil&quot;, &quot;Colombia&quot;, &quot;Argentina&quot;, &quot;Peru&quot;,…
+## $ `% total`                   &lt;chr&gt; &quot;49.2%&quot;, &quot;11.8%&quot;, &quot;10.4%&quot;, &quot;7.8%&quot;, &quot;6.6%&quot;,…
+## $ `SouthAmericapopulation[1]` &lt;chr&gt; &quot;216,422,446&quot;, &quot;52,085,168&quot;, &quot;45,773,884&quot;,…
+## $ `%change`                   &lt;chr&gt; &quot;0.5%&quot;, &quot;0.4%&quot;, &quot;0.6%&quot;, &quot;0.9%&quot;, &quot;1.9%&quot;, &quot;0…
+## $ Officialfigure              &lt;chr&gt; &quot;216,284,269&quot;, &quot;52,215,503&quot;, &quot;46,044,703&quot;,…
+## $ Officialdate                &lt;chr&gt; &quot;1 Jul 2023[2]&quot;, &quot;17 Mar 2023[3]&quot;, &quot;18 May…</code></pre>
+<pre class="r"><code># Le puse el nombre &quot;puesto&quot; a la primera columna para identificar y facilitar la comprensión de los datos que contiene, ya que representa la posición de cada país en la tabla.
+# ESCRIBÍ ACÁ también el motivo técnico: esa columna no tenía nombre y rename() daba el error &quot;Names can&#39;t be empty&quot;.
+names(poblacion_wiki)[1] &lt;- &quot;puesto&quot;
+
+# ESCRIBÍ ACÁ con tus palabras: las poblaciones venían como texto con comas y por qué usaste parse_number().
+wiki &lt;- poblacion_wiki |&gt;
+  rename(pais = `Country / dependency`,
+         pob_onu = `SouthAmericapopulation[1]`,
+         cifra_oficial = Officialfigure,
+         fecha_oficial = Officialdate) |&gt;
+  mutate(pob_onu = parse_number(pob_onu),
+         cifra_oficial = parse_number(cifra_oficial))
+
+# La columna de fecha tenía números de referencia entre corchetes, que correspondían a las citas de Wikipedia. Utilicé str_remove para eliminarlos y dmy porque las fechas están expresadas en formato día, mes y año, no en formato mes, día y año.
+# ESCRIBÍ ACÁ por qué está locale = &quot;English&quot;.
+wiki &lt;- wiki |&gt;
+  mutate(fecha_oficial = str_remove(fecha_oficial, &quot;\\[\\d+\\]&quot;),
+         fecha_oficial = dmy(fecha_oficial, locale = &quot;English&quot;))
+
+glimpse(wiki)</code></pre>
+<pre><code>## Rows: 15
+## Columns: 7
+## $ puesto        &lt;int&gt; 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, NA, NA, NA
+## $ pais          &lt;chr&gt; &quot;Brazil&quot;, &quot;Colombia&quot;, &quot;Argentina&quot;, &quot;Peru&quot;, &quot;Venezuela&quot;, …
+## $ `% total`     &lt;chr&gt; &quot;49.2%&quot;, &quot;11.8%&quot;, &quot;10.4%&quot;, &quot;7.8%&quot;, &quot;6.6%&quot;, &quot;4.5%&quot;, &quot;4.1%…
+## $ pob_onu       &lt;dbl&gt; 216422446, 52085168, 45773884, 34352719, 28838499, 19629…
+## $ `%change`     &lt;chr&gt; &quot;0.5%&quot;, &quot;0.4%&quot;, &quot;0.6%&quot;, &quot;0.9%&quot;, &quot;1.9%&quot;, &quot;0.1%&quot;, &quot;1.1%&quot;, …
+## $ cifra_oficial &lt;dbl&gt; 216284269, 52215503, 46044703, 33725844, 32219500, 19960…
+## $ fecha_oficial &lt;date&gt; 2023-07-01, 2023-03-17, 2022-05-18, 2023-06-30, 2019-06-…</code></pre>
+</div>
+<div id="unión-de-las-dos-tablas" class="section level2">
+<h2>Unión de las dos tablas</h2>
+<pre class="r"><code># ESCRIBÍ ACÁ: revisé cómo se escribe cada país en las dos tablas y qué concluí.
+unique(poblacion$pais)</code></pre>
+<pre><code>## [1] &quot;Argentina&quot; &quot;Bolivia&quot;   &quot;Brazil&quot;    &quot;Paraguay&quot;  &quot;Uruguay&quot;</code></pre>
+<pre class="r"><code>wiki$pais</code></pre>
+<pre><code>##  [1] &quot;Brazil&quot;                 &quot;Colombia&quot;               &quot;Argentina&quot;             
+##  [4] &quot;Peru&quot;                   &quot;Venezuela&quot;              &quot;Chile&quot;                 
+##  [7] &quot;Ecuador&quot;                &quot;Bolivia&quot;                &quot;Paraguay&quot;              
+## [10] &quot;Uruguay&quot;                &quot;Guyana&quot;                 &quot;Suriname&quot;              
+## [13] &quot;French Guiana (France)&quot; &quot;Falkland Islands (UK)&quot;  &quot;Total&quot;</code></pre>
+<pre class="r"><code># Filas antes de unir
+nrow(poblacion)</code></pre>
+<pre><code>## [1] 330</code></pre>
+<pre class="r"><code># Cada país tiene que aparecer una sola vez en wiki; si sale alguna fila, la unión multiplicaría filas
+wiki |&gt; count(pais) |&gt; filter(n &gt; 1)</code></pre>
+<pre><code>## # A tibble: 0 × 2
+## # ℹ 2 variables: pais &lt;chr&gt;, n &lt;int&gt;</code></pre>
+<pre class="r"><code>union &lt;- poblacion |&gt;
+  left_join(wiki |&gt; select(pais, pob_onu, cifra_oficial, fecha_oficial),
+            by = &quot;pais&quot;)
+
+# ESCRIBÍ ACÁ por qué comparo nrow antes y después. Debe dar lo mismo que antes
+nrow(union)</code></pre>
+<pre><code>## [1] 330</code></pre>
+<pre class="r"><code># Países que quedaron sin par en Wikipedia
+union |&gt; filter(is.na(pob_onu)) |&gt; distinct(pais)</code></pre>
+<pre><code>## # A tibble: 0 × 1
+## # ℹ 1 variable: pais &lt;chr&gt;</code></pre>
+</div>
 </div>
 <div id="hallazgos" class="section level1">
 <h1>Hallazgos</h1>
