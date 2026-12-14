@@ -113,7 +113,7 @@ union <- poblacion |>
   left_join(wiki |> select(pais, pob_onu, cifra_oficial, fecha_oficial),
             by = "pais")
 
-# ESCRIBÍ ACÁ por qué comparo nrow antes y después. Debe dar lo mismo que antes
+# uso de nrow
 nrow(union)
 
 # Países que quedaron sin par en Wikipedia
@@ -121,5 +121,18 @@ union |> filter(is.na(pob_onu)) |> distinct(pais)
 ```
 
 # Hallazgos
+r hallazgo, warning=FALSE, message=FALSE}
+
+
+# Comparo la población de 2000 con la de 2023, el mismo año que usa la tabla de Wikipedia
+crecimiento <- poblacion |>
+  filter(anio %in% c(2000, 2023)) |>
+  select(pais, anio, poblacion) |>
+  pivot_wider(names_from = anio, values_from = poblacion, names_prefix = "anio_") |>
+  mutate(crecimiento_pct = round((anio_2023 / anio_2000 - 1) * 100, 1)) |>
+  arrange(desc(crecimiento_pct))
+
+crecimiento
+
 
 # Conclusión
