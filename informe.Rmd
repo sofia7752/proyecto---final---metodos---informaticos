@@ -1,0 +1,142 @@
+---
+title: "Población de Paraguay y sus vecinos"
+author: "Sofia Rodriguez c"
+date: "2026-12-13"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Pregunta
+
+¿La población de Paraguay ha aumentado o disminuido en comparación con la de sus países vecinos?
+
+El objetivo de este trabajo es analizar la evolución de la población de Paraguay en comparación con Argentina, Brasil, Bolivia y Uruguay. Se busca identificar si la población paraguaya ha aumentado o disminuido entre 2000 y 2023 y comparar su crecimiento con el de los países vecinos.
+
+# Datos y fuentes
+
+Para realizar el análisis se utilizaron datos del Banco Mundial, específicamente del indicador de población total (SP.POP.TOTL).
+
+Se seleccionaron cinco países: Paraguay (PRY), Argentina (ARG), Brasil (BRA), Bolivia (BOL) y Uruguay (URY).
+
+Los datos se obtuvieron mediante una consulta a la API del Banco Mundial, utilizando el paquete `httr2` de R.
+
+Fuente: Banco Mundial. Indicador de población total. https://data.worldbank.org/indicator/SP.POP.TOTL
+
+```{r api, warning=FALSE}
+# Por defecto, la API del Banco Mundial entrega solamente 50 filas por pedido, pero para estos cinco países hay 330 registros en total. Por eso agregué per_page = 500, para obtener toda la información en una sola consulta. Comprobé que funcionó porque length(respuesta[[2]]) dio 330, lo que significa que se descargaron todos los registros.
+library(httr2)
+
+respuesta <- request("https://api.worldbank.org/v2/country/PRY;ARG;BRA;BOL;URY/indicator/SP.POP.TOTL") |>
+  req_url_query(format = "json", per_page = 500) |>
+  req_perform() |>
+  resp_body_json()
+```
+
+# Preparación de los datos
+
+## Tabla del Banco Mundial
+
+Primero, se extrajeron los registros obtenidos mediante la API y se organizaron en una tabla con el nombre del país, su código, el año y la cantidad de habitantes.
+
+```{r tabla, warning=FALSE, message=FALSE}
+library(tidyverse)
+
+poblacion <- map_df(respuesta[[2]], function(x) {
+  tibble(
+    pais = x$country$value,
+    codigo = x$countryiso3code,
+    anio = as.integer(x$date),
+    poblacion = x$value %||% NA
+  )
+})
+
+# Con este código comprobamos que tenemos en total 330 filas
+nrow(poblacion)
+```
+
+## Tabla de Wikipedia
+
+```{r wikipedia, warning=FALSE, message=FALSE}
+# En este bloque voy a obtener información sobre la población de los países de Sudamérica desde Wikipedia, extraer la tabla y organizar sus datos para poder analizarlos.
+library(rvest)
+
+url <- "https://en.wikipedia.org/wiki/List_of_South_American_countries_by_population"
+pagina <- read_html(url)
+tablas <- html_table(pagina)
+
+# Estas dos líneas permiten conocer cuántas tablas contiene la página y cuántas filas tiene cada una, para identificar cuál contiene la información que necesito.
+length(tablas)
+sapply(tablas, nrow)
+
+poblacion_wiki <- tablas[[1]]
+glimpse(poblacion_wiki)
+
+# Le puse el nombre "puesto" a la primera columna para identificar y facilitar la comprensión de los datos que contiene, ya que representa la posición de cada país en la tabla.
+# Técnicamente, tuve que asignarle un nombre antes de usar rename(), porque la primera columna estaba sin nombre y R generaba un error al intentar modificarla.
+names(poblacion_wiki)[1] <- "puesto"
+
+#  Utilicé parse_number() porque las cifras de población estaban como texto y tenían comas. Esta función me permitió convertirlas en valores numéricos.
+wiki <- poblacion_wiki |>
+  rename(pais = `Country / dependency`,
+         pob_onu = `SouthAmericapopulation[1]`,
+         cifra_oficial = Officialfigure,
+         fecha_oficial = Officialdate) |>
+  mutate(pob_onu = parse_number(pob_onu),
+         cifra_oficial = parse_number(cifra_oficial))
+
+# La columna de fecha tenía números de referencia entre corchetes, que correspondían a las citas de Wikipedia. Utilicé str_remove para eliminarlos y dmy porque las fechas están expresadas en formato día, mes y año, no en formato mes, día y año.
+# Utilicé locale = "English" porque los nombres de los meses estaban en inglés y necesitaba que R pudiera interpretar correctamente las fechas.
+wiki <- wiki |>
+  mutate(fecha_oficial = str_remove(fecha_oficial, "\\[\\d+\\]"),
+         fecha_oficial = dmy(fecha_oficial, locale = "English"))
+
+glimpse(wiki)
+```
+
+## Unión de las dos tablas
+
+```{r union, warning=FALSE, message=FALSE}
+# Comparé los nombres de los países en ambas tablas para comprobar si estaban escritos de la misma manera, ya que la unión necesita coincidencias exactas para relacionar los datos.
+unique(poblacion$pais)
+wiki$pais
+
+# Filas antes de unir
+nrow(poblacion)
+
+# Cada país tiene que aparecer una sola vez en wiki; si sale alguna fila, la unión multiplicaría filas
+wiki |> count(pais) |> filter(n > 1)
+
+union <- poblacion |>
+  left_join(wiki |> select(pais, pob_onu, cifra_oficial, fecha_oficial),
+            by = "pais")
+
+
+# Utilicé nrow() para comprobar cuántas filas tenía la tabla después de unir los datos y verificar que se conservaran los 330 registros originales.
+nrow(union)
+
+# Países que quedaron sin par en Wikipedia
+union |> filter(is.na(pob_onu)) |> distinct(pais)
+```
+# Hallazgos
+```{r hallazgo, warning=FALSE, message=FALSE}
+# Comparo la población de 2000 con la de 2023, el mismo año que usa la tabla de Wikipedia
+crecimiento <- poblacion |>
+  filter(anio %in% c(2000, 2023)) |>
+  select(pais, anio, poblacion) |>
+  pivot_wider(names_from = anio, values_from = poblacion, names_prefix = "anio_") |>
+  mutate(crecimiento_pct = round((anio_2023 / anio_2000 - 1) * 100, 1)) |>
+  arrange(desc(crecimiento_pct))
+
+crecimiento
+```
+Entre 2000 y 2023, la población de Paraguay creció 34,2%, lo que lo ubica en el puesto segundo puesto de los cinco países. El que más creció fue Bolivia con un crecimiento de  42,3% y el que menos creció fue Uruguay con un 3,7 %.
+
+# Conclusión
+¿La población de Paraguay aumentó o disminuyó, y cómo quedó frente a sus vecinos?
+Al comparar los datos de 2000 y 2023, se observa que la población de Paraguay aumentó un 34,2 %. Sin embargo, su crecimiento fue menor en comparación con algunos de sus países vecinos, obtuvo el segundo puesto en el pais con mas crecimiento. Bolivia fue el país que registró el mayor crecimiento poblacional, con un 42,3 %. Por lo tanto, podemos concluir que Paraguay tuvo un crecimiento positivo, aunque más moderado en comparación con Bolivia.
+
+
+
